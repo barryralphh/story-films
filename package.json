@@ -1,0 +1,1 @@
+{"name":"story-films","private":true,"type":"module","dependencies":{"three":"0.170.0","playwright-core":"^1.49.0","@fontsource/anton":"^5.1.0"}}

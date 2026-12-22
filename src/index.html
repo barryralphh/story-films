@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><link rel=icon href=data:,>
+<style>
+@font-face{font-family:Anton;src:url(/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2)}
+html,body{margin:0;overflow:hidden;background:#000;width:100vw;height:100vh;font-family:Anton,sans-serif}
+canvas{display:block}
+#cap{position:fixed;left:0;right:0;bottom:6vh;text-align:center;font-size:9vh;color:#fff;text-transform:uppercase;-webkit-text-stroke:1vh #111;paint-order:stroke fill}
+#badge{position:fixed;left:3vw;top:4vh;background:#161a2b;color:#ffd83d;border:.6vh solid #fff;border-radius:1.6vh;padding:.3vh 2vh;font-size:6vh;display:none}
+</style>
+<div id=badge></div><div id=cap></div>
+<script type=importmap>{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type=module src=/src/scene.js></script>
