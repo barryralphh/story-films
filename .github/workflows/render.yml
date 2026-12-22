@@ -1,0 +1,56 @@
+name: render
+on:
+  workflow_dispatch:
+    inputs:
+      story: {description: story file, default: stories/frozen-queue.json}
+  push:
+    branches: [main]
+    paths: ['stories/**', 'src/**', '*.mjs', 'tts.py', '.github/workflows/render.yml']
+permissions: {contents: write}
+env:
+  STORY: ${{ inputs.story || 'stories/frozen-queue.json' }}
+  MODELS: https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          pip install -q kokoro-onnx soundfile
+          curl -sSfL -o /tmp/k.onnx $MODELS/kokoro-v1.0.int8.onnx
+          curl -sSfL -o /tmp/v.bin $MODELS/voices-v1.0.bin
+          mkdir -p out && python tts.py "$STORY" /tmp/k.onnx /tmp/v.bin
+      - uses: actions/upload-artifact@v4
+        with: {name: voice, path: out/, retention-days: 7}
+  frames:
+    needs: voice
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: {shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/download-artifact@v4
+        with: {name: voice, path: out}
+      - run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
+      - run: npm install --no-audit --no-fund && node render.mjs ${{ matrix.shard }} 10
+      - uses: actions/upload-artifact@v4
+        with: {name: 'shots-${{ matrix.shard }}', path: out/shot_*.mp4, retention-days: 7}
+  assemble:
+    needs: frames
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: in, merge-multiple: true}
+      - run: |
+          command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
+          cd in
+          for f in shot_*.mp4; do echo "file '$f'"; done > list.txt
+          ffmpeg -v error -f concat -safe 0 -i list.txt -i audio.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -af loudnorm=I=-14:TP=-1.5 -ar 48000 -movflags +faststart ../video.mp4
+      - uses: actions/upload-artifact@v4
+        with: {name: video, path: video.mp4}
+      - env: {GH_TOKEN: '${{ github.token }}'}
+        run: gh release create "video-${{ github.run_number }}" video.mp4 --repo "$GITHUB_REPOSITORY" --title "Render ${{ github.run_number }}"
